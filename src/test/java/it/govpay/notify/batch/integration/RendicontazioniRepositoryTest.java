@@ -2,18 +2,25 @@ package it.govpay.notify.batch.integration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import it.govpay.common.entity.ApplicazioneEntity;
 import it.govpay.common.entity.DominioEntity;
+import it.govpay.common.persistence.config.DatabaseTimezoneAutoConfiguration;
 import it.govpay.notify.batch.entity.Applicazione;
 import it.govpay.notify.batch.entity.Fr;
 import it.govpay.notify.batch.entity.Rendicontazione;
@@ -25,6 +32,9 @@ import jakarta.persistence.PersistenceContext;
 
 @DataJpaTest
 @ActiveProfiles("integration")
+// La slice @DataJpaTest non carica la configurazione delle date di govpay-common:
+// la si importa per leggere il database come fa l'applicazione.
+@ImportAutoConfiguration(DatabaseTimezoneAutoConfiguration.class)
 @DisplayName("RendicontazioniRepository Integration Test")
 class RendicontazioniRepositoryTest {
 
@@ -205,6 +215,34 @@ class RendicontazioniRepositoryTest {
 
         Rendicontazione updated = entityManager.find(Rendicontazione.class, rnd.getId());
         assertTrue(updated.getNotificaInviata());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "2027-01-15", "2027-07-15" })
+    @DisplayName("le date alle 00:00 sul database sono lette in ora Europe/Rome")
+    void dateAMezzanotteLetteInOraEuropeRome(LocalDate giorno) {
+        createTestData(IUV, IUR, null);
+        entityManager.flush();
+        // SQL nativo: il valore della colonna non passa dalle conversioni di Hibernate.
+        String valore = giorno + " 00:00:00";
+        assertEquals(1, entityManager.createNativeQuery(
+                        "UPDATE fr SET data_ora_flusso = CAST(?1 AS timestamp)")
+                .setParameter(1, valore)
+                .executeUpdate());
+        assertEquals(1, entityManager.createNativeQuery(
+                        "UPDATE rendicontazioni SET data = CAST(?1 AS timestamp)")
+                .setParameter(1, valore)
+                .executeUpdate());
+        entityManager.clear();
+
+        List<Object[]> results = rendicontazioniRepository.findRendicontazioneWithNoPagamentoAfterId(DATA_LIMITE);
+
+        assertEquals(1, results.size());
+        Object[] row = results.get(0);
+        // Stessa conversione di RtNotifyReader: LocalDateTime nel fuso della JVM.
+        Instant mezzanotte = giorno.atStartOfDay(ZoneId.of("Europe/Rome")).toInstant();
+        assertEquals(mezzanotte, ((LocalDateTime) row[7]).atZone(ZoneId.systemDefault()).toInstant());  // data
+        assertEquals(mezzanotte, ((LocalDateTime) row[9]).atZone(ZoneId.systemDefault()).toInstant());  // dataOraFlusso
     }
 
     // -------------------------------------------------------------------------
