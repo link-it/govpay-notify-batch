@@ -19,6 +19,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import it.govpay.common.entity.ApplicazioneEntity;
 import it.govpay.common.entity.DominioEntity;
@@ -50,7 +53,6 @@ import it.govpay.pendenze.entity.PosizioneDebitoria;
 import it.govpay.pendenze.entity.VocePendenza;
 import it.govpay.pendenze.model.TipoPagamento;
 import it.govpay.pendenze.model.TipologiaOpzionePagamento;
-import it.govpay.pendenze.service.CausaleVersamentoCodec;
 
 @DisplayName("PendenzaPagataMapper")
 class PendenzaPagataMapperTest {
@@ -301,11 +303,36 @@ class PendenzaPagataMapperTest {
     @DisplayName("causale della pendenza, se presente, al posto della descrizione della posizione")
     void causaleDellaPendenza() {
         Pendenza pendenza = pendenza(TipologiaOpzionePagamento.SOLUZIONE_UNICA, "POS-1");
-        pendenza.setCausaleVersamento(CausaleVersamentoCodec.encode("Rata IMU 2026"));
+        pendenza.setCausaleVersamento("Rata IMU 2026");
 
         PendenzaPagata p = mapper.toPendenzaPagata(pendenza, List.of());
 
         assertEquals("Rata IMU 2026", p.getCausale());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Tassa di proprietà € 10 «saldo»", "01 VEFSSSAyMDI2" })
+    @DisplayName("causale della pendenza in chiaro inviata invariata, anche se simile al vecchio formato codificato")
+    void causaleInChiaroInvariata(String causale) {
+        Pendenza pendenza = pendenza(TipologiaOpzionePagamento.SOLUZIONE_UNICA, "POS-1");
+        pendenza.setCausaleVersamento(causale);
+
+        PendenzaPagata p = mapper.toPendenzaPagata(pendenza, List.of());
+
+        assertEquals(causale, p.getCausale());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = { "", "   " })
+    @DisplayName("causale assente, vuota o di soli spazi: descrizione della posizione")
+    void causaleAssenteDescrizioneDellaPosizione(String causale) {
+        Pendenza pendenza = pendenza(TipologiaOpzionePagamento.SOLUZIONE_UNICA, "POS-1");
+        pendenza.setCausaleVersamento(causale);
+
+        PendenzaPagata p = mapper.toPendenzaPagata(pendenza, List.of());
+
+        assertEquals("Posizione di test", p.getCausale());
     }
 
     @Test
