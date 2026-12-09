@@ -1,5 +1,8 @@
 2026-12-09  Giuliano Pintori <pintori@link.it>
 
+	* [Release] Rilasciata la 2.0.1 (tag 2.0.1 da main). Avanzata la versione
+	del ramo 3.10.x a 2.0.2-SNAPSHOT.
+
 	* [Release] Avanzata la versione del progetto a 2.0.1, release del batch per
 	GovPay 3.10.0 (ramo 3.10.x, modello dati di GovPay 3.10). Raccoglie tutte
 	le modifiche dopo la 2.0.0, comprese quelle che a luglio erano state
