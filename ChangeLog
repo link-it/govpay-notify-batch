@@ -14,6 +14,11 @@
 	argomenti della libreria (attesa massima del blocco, issue #43 di
 	govpay-common-pendenze), entrambi null per usare i default.
 
+	* [Build] Correzione: le release usano il token automatico del workflow
+	(github.token) al posto del secret GH_TOKEN, che e' vuoto. Con il secret
+	vuoto l'upload dei report della scansione dell'immagine falliva (gh exit
+	code 4) e il push dell'immagine Docker veniva saltato.
+
 2026-11-27  Giuliano Pintori <pintori@link.it>
 
 	* [Database] Isolamento delle transazioni READ_COMMITTED, come il core
