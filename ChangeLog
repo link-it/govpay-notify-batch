@@ -1,3 +1,19 @@
+2026-12-09  Giuliano Pintori <pintori@link.it>
+
+	* [Notifiche] Causale del versamento in chiaro (#58, GovPay #929): dalla
+	patch 3.10.0 del core la colonna versamenti.causale_versamento contiene il
+	testo in chiaro e govpay-common-pendenze non ha piu' CausaleVersamentoCodec
+	ne' CausaleNonLeggibileException. PendenzaPagataMapper invia la causale
+	della pendenza cosi' com'e', senza decodifica; se manca, e' vuota o di
+	soli spazi usa la descrizione della posizione debitoria, come
+	govpay-pafornode-api. Nuovi casi in
+	PendenzaPagataMapperTest: accenti, simboli e testo simile al vecchio formato
+	("01 ...") escono invariati; causale assente, vuota o di soli spazi
+	sostituita dalla descrizione della posizione.
+	SchemaV3IntegrationTest: PendenzeProperties con il nuovo costruttore a due
+	argomenti della libreria (attesa massima del blocco, issue #43 di
+	govpay-common-pendenze), entrambi null per usare i default.
+
 2026-11-27  Giuliano Pintori <pintori@link.it>
 
 	* [Database] Isolamento delle transazioni READ_COMMITTED, come il core

@@ -108,7 +108,7 @@ class SchemaV3IntegrationTest {
 
         @Bean
         PendenzeProperties pendenzeProperties() {
-            return new PendenzeProperties(null);
+            return new PendenzeProperties(null, null);
         }
 
         @Bean

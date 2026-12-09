@@ -35,9 +35,6 @@ import it.govpay.pendenze.entity.Pagamento;
 import it.govpay.pendenze.entity.Pendenza;
 import it.govpay.pendenze.entity.PosizioneDebitoria;
 import it.govpay.pendenze.entity.VocePendenza;
-import it.govpay.pendenze.exception.CausaleNonLeggibileException;
-import it.govpay.pendenze.service.CausaleVersamentoCodec;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Costruisce la {@link PendenzaPagata} della ricevuta dal modello dati v3 di
@@ -48,13 +45,13 @@ import lombok.extern.slf4j.Slf4j;
  * <li>documento: la posizione debitoria, tranne quelle create dalla migrazione
  *     ({@code MIGR-<id>}), che prima della 3.11 non esistevano;</li>
  * <li>rata e soglia: da tipologia e giorni dell'opzione di pagamento;</li>
- * <li>causale: quella della pendenza, altrimenti la descrizione della posizione.</li>
+ * <li>causale: quella della pendenza, in chiaro cosi' come e' salvata; se manca, e' vuota
+ *     o di soli spazi, la descrizione della posizione.</li>
  * </ul>
  * I campi senza equivalente v3 (anno di riferimento, cartella, tassonomia, direzione,
  * divisione, dati allegati, proprieta', UUID; contabilita' e metadata delle voci) non si
  * valorizzano.
  */
-@Slf4j
 @Component
 public class PendenzaPagataMapper {
 
@@ -131,15 +128,8 @@ public class PendenzaPagataMapper {
     }
 
     private String toCausale(Pendenza pendenza, PosizioneDebitoria posizione) {
-        if (pendenza.getCausaleVersamento() != null) {
-            try {
-                return CausaleVersamentoCodec.decode(pendenza.getCausaleVersamento());
-            } catch (CausaleNonLeggibileException e) {
-                log.warn("Causale non leggibile per la pendenza {}: uso la descrizione della posizione",
-                        pendenza.getId());
-            }
-        }
-        return posizione.getDescrizione();
+        String causale = pendenza.getCausaleVersamento();
+        return causale != null && !causale.isBlank() ? causale : posizione.getDescrizione();
     }
 
     private Documento toDocumento(Pendenza pendenza, OpzionePagamento opzione, PosizioneDebitoria posizione) {
