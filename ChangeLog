@@ -1,5 +1,16 @@
 2026-12-09  Giuliano Pintori <pintori@link.it>
 
+	* [Release] Avanzata la versione del progetto a 2.0.1, release del batch per
+	GovPay 3.10.0 (ramo 3.10.x, modello dati di GovPay 3.10). Raccoglie tutte
+	le modifiche dopo la 2.0.0, comprese quelle che a luglio erano state
+	indicate come 2.0.1 e 2.0.2, mai pubblicate. Release notes in
+	RELEASE_NOTES_2.0.1.md.
+
+	* [Documentazione] README: spring.jackson.time-zone va lasciato a
+	Europe/Rome, il fuso delle date sul database (#50).
+	RendicontazioniRepositoryTest importa DatabaseTimezoneAutoConfiguration
+	e verifica le date alle 00:00 lette in ora Europe/Rome.
+
 	* [Build] Correzione: le release usano il token automatico del workflow
 	(github.token) al posto del secret GH_TOKEN, che e' vuoto. Con il secret
 	vuoto l'upload dei report della scansione dell'immagine falliva (gh exit
