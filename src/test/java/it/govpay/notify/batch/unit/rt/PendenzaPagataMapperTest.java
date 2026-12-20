@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -401,7 +402,7 @@ class PendenzaPagataMapperTest {
     void date() {
         Pendenza pendenza = pendenza(TipologiaOpzionePagamento.SOLUZIONE_UNICA, "POS-1");
         // 23:30 UTC del 30 e' gia' il 31 a Roma
-        pendenza.setDataScadenzaAvviso(OffsetDateTime.of(2026, 10, 30, 23, 30, 0, 0, ZoneOffset.UTC));
+        pendenza.setDataScadenza(OffsetDateTime.of(2026, 10, 30, 23, 30, 0, 0, ZoneOffset.UTC));
 
         PendenzaPagata p = mapper.toPendenzaPagata(pendenza, List.of());
 
@@ -417,5 +418,26 @@ class PendenzaPagataMapperTest {
         List<Pagamento> nessuno = List.of();
 
         assertThrows(PendenzaNonMigrataException.class, () -> mapper.toPendenzaPagata(pendenza, nessuno));
+    }
+
+    @ParameterizedTest(name = "pendenza {0}, opzione {1} -> {2}")
+    @CsvSource(value = {
+            "2026-12-15T00:00:00+01:00, NULL,       2026-12-15",
+            "NULL,                      2026-12-20, 2026-12-20",
+            "2026-12-15T00:00:00+01:00, 2026-12-20, 2026-12-15",
+            "2026-12-20T00:00:00+01:00, 2026-12-15, 2026-12-15",
+            "NULL,                      NULL,       NULL",
+            "2026-10-30T23:30:00Z,      NULL,       2026-10-31",
+            "2026-10-30T23:30:00Z,      2026-10-31, 2026-10-31",
+            "2026-10-31T23:30:00Z,      2026-10-31, 2026-10-31" }, nullValues = "NULL")
+    @DisplayName("dataScadenza della notifica: la prima tra pendenza e opzione, giorno nel fuso dell'applicazione")
+    void dataScadenzaEffettiva(OffsetDateTime scadenzaPendenza, LocalDate scadenzaOpzione, LocalDate atteso) {
+        Pendenza pendenza = pendenza(TipologiaOpzionePagamento.SOLUZIONE_UNICA, "POS-1");
+        pendenza.setDataScadenza(scadenzaPendenza);
+        pendenza.getOpzionePagamento().setDataScadenza(scadenzaOpzione);
+
+        PendenzaPagata p = mapper.toPendenzaPagata(pendenza, List.of());
+
+        assertEquals(atteso, p.getDataScadenza());
     }
 }

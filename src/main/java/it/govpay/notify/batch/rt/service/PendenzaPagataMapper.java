@@ -35,6 +35,7 @@ import it.govpay.pendenze.entity.Pagamento;
 import it.govpay.pendenze.entity.Pendenza;
 import it.govpay.pendenze.entity.PosizioneDebitoria;
 import it.govpay.pendenze.entity.VocePendenza;
+import it.govpay.pendenze.scadenza.Scadenze;
 
 /**
  * Costruisce la {@link PendenzaPagata} della ricevuta dal modello dati v3 di
@@ -114,7 +115,9 @@ public class PendenzaPagataMapper {
         rsModel.setImporto(BigDecimal.valueOf(pendenza.getImporto()));
         rsModel.setNumeroAvviso(pendenza.getNumeroAvviso());
         rsModel.setDataValidita(toLocalDate(pendenza.getDataValidita()));
-        rsModel.setDataScadenza(toLocalDate(pendenza.getDataScadenzaAvviso()));
+        rsModel.setDataScadenza(Scadenze
+                .risolviDataScadenzaEffettiva(toLocalDate(pendenza.getDataScadenza()), opzione.getDataScadenza())
+                .orElse(null));
         rsModel.setDocumento(toDocumento(pendenza, opzione, posizione));
 
         for (VocePendenza voce : pendenza.getVoci()) {

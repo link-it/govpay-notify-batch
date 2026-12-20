@@ -1,6 +1,7 @@
 package it.govpay.notify.batch.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,6 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -237,7 +239,7 @@ class SchemaV3IntegrationTest {
         Pendenza pendenza = posizioneDebitoriaService.trovaPendenzaCompletaPerId(rpt.getIdVersamento()).orElseThrow();
 
         Instant mezzanotte = giorno.atStartOfDay(ZoneId.of("Europe/Rome")).toInstant();
-        assertEquals(mezzanotte, pendenza.getDataScadenzaAvviso().toInstant());
+        assertEquals(mezzanotte, pendenza.getDataScadenza().toInstant());
         assertEquals(mezzanotte, pendenza.getDataValidita().toInstant());
 
         Ricevuta ricevuta = ricevutaV2Mapper.toRicevuta(rpt, pendenza,
@@ -246,5 +248,44 @@ class SchemaV3IntegrationTest {
 
         assertEquals(giorno.toString(), pendenzaJson.get("dataScadenza").asString());
         assertEquals(giorno.toString(), pendenzaJson.get("dataValidita").asString());
+    }
+
+    @ParameterizedTest(name = "pendenza {0}, opzione {1} -> {2}")
+    @CsvSource(value = {
+            "NULL,       2027-03-10, 2027-03-10",
+            "2027-04-20, 2027-03-10, 2027-03-10",
+            "2027-02-01, 2027-03-10, 2027-02-01",
+            "2027-02-01, NULL,       2027-02-01",
+            "NULL,       NULL,       NULL" }, nullValues = "NULL")
+    @DisplayName("la scadenza della notifica, letta dal database, e' la prima tra pendenza e opzione di pagamento")
+    void scadenzaEffettivaNellaNotifica(LocalDate scadenzaPendenza, LocalDate scadenzaOpzione, LocalDate atteso) {
+        impostaScadenza("versamenti", scadenzaPendenza == null ? null : scadenzaPendenza + " 00:00:00");
+        impostaScadenza("opzioni_pagamento", scadenzaOpzione == null ? null : scadenzaOpzione.toString());
+        entityManager.clear();
+
+        Rpt rpt = entityManager.find(Rpt.class, 1L);
+        Pendenza pendenza = posizioneDebitoriaService.trovaPendenzaCompletaPerId(rpt.getIdVersamento()).orElseThrow();
+        Ricevuta ricevuta = ricevutaV2Mapper.toRicevuta(rpt, pendenza,
+                pendenzaNotificaRepository.findPagamenti(rpt.getId()));
+        JsonNode pendenzaJson = enteApiClientConfig.createEnteObjectMapper().valueToTree(ricevuta).get("pendenza");
+
+        if (atteso == null) {
+            assertFalse(pendenzaJson.hasNonNull("dataScadenza"), "dataScadenza presente: " + pendenzaJson.get("dataScadenza"));
+        } else {
+            assertEquals(atteso.toString(), pendenzaJson.get("dataScadenza").asString());
+        }
+    }
+
+    /** SQL nativo, senza passare dalle conversioni di Hibernate; senza valore la scadenza e' azzerata. */
+    private void impostaScadenza(String tabella, String valore) {
+        String tipo = "versamenti".equals(tabella) ? "timestamp" : "date";
+        if (valore == null) {
+            assertEquals(1, entityManager.createNativeQuery("UPDATE " + tabella + " SET data_scadenza = NULL")
+                    .executeUpdate());
+        } else {
+            assertEquals(1, entityManager.createNativeQuery(
+                    "UPDATE " + tabella + " SET data_scadenza = CAST(?1 AS " + tipo + ")")
+                    .setParameter(1, valore).executeUpdate());
+        }
     }
 }
